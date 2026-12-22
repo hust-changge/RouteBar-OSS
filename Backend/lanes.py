@@ -1,7 +1,7 @@
 """One private, independently verified mihomo instance per RouteBar exit.
 
 This module is also copied to each lane as its LaunchAgent entry point. Keep
-it stdlib-only and independent of the app's lifetime and current directory.
+its local helpers beside the worker and never import them from the cwd.
 """
 import base64
 import contextlib
@@ -22,6 +22,12 @@ import sys
 import tempfile
 import time
 
+if __name__ == "__main__":
+    # Isolated Python (-I) does not add the entry script's directory.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import relay as routing
+import vault
+
 LIBRARY = Path.home() / "Library"
 ROOT = LIBRARY / "Application Support/RouteBar/Lanes"
 HOME = LIBRARY / "Application Support/ClaudeMuseNetwork"
@@ -30,7 +36,8 @@ CORE = ROOT.parent / "Runtime/mihomo"
 DOMAIN = "gui/" + str(os.getuid())
 PORTS = range(17900, 18900, 2)
 LOOPBACK = "127.0.0.1"
-INTERVAL = 60
+INTERVAL = 15
+RETRY = 5
 PROBE = "https://www.cloudflare.com/cdn-cgi/trace"
 PRIVATE = ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
            "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "198.18.0.0/15",
@@ -68,8 +75,39 @@ def _write(path, obj):
         Path(name).unlink(missing_ok=True)
 
 
-def _read(path):
-    return json.loads(path.read_bytes())
+def _purpose(path):
+    if path.parent.name == "exit" and path.name == "config.yaml":
+        return "home.config"
+    if path.name not in ("config.yaml", "lane.json") or not path.parent.name.isdecimal():
+        raise _Error("线路文件位置无效。")
+    return f"lane.{path.parent.name}.{path.name}"
+
+
+def _store(path, data):
+    try:
+        purpose = _purpose(path)
+        sealed = vault.seal(data, purpose)
+        if not vault.is_sealed(sealed) or vault.open_sealed(sealed, purpose) != data:
+            raise _Error("无法核对线路密文，未保存配置。")
+        _write(path, sealed)
+    except vault.VaultError:
+        raise _Error("无法使用钥匙串保护线路，未保存配置。") from None
+
+
+def _read(path, *, require_sealed=False):
+    return _decode(path, json.loads(path.read_bytes()), require_sealed)
+
+
+def _decode(path, raw, require_sealed=False):
+    if vault.is_sealed(raw):
+        try:
+            return vault.open_sealed(raw, _purpose(path))
+        except vault.VaultError:
+            raise _Error("无法解密线路，请检查钥匙串和配置完整性。") from None
+    if require_sealed:
+        raise _Error("受保护的线路配置已损坏。")
+    # Read-only compatibility for workers deployed before 2.5.
+    return raw
 
 
 def fresh_install(store=None):
@@ -124,7 +162,11 @@ def _home_relay():
     if fresh_install():
         raise _Error("此安装没有原家宽中转，请从订阅选择节点或手动填写中转。")
     try:
-        nodes = _read(HOME / "exit/config.yaml")["proxies"]
+        cfg = _read(HOME / "exit/config.yaml")
+        nodes = cfg["proxies"]
+        if any(g["name"] == routing.POOL for g in cfg.get("proxy-groups", [])):
+            names = routing.pool(cfg, routing.home_exit(cfg)["name"])
+            nodes = [n for n in nodes if n["name"] == names[0]]
         relay, = [p for p in nodes if p.get("type") == "anytls"]
         keys = ("server", "port", "password", "sni", "skip-cert-verify", "alpn", "client-fingerprint")
         node = {k: relay[k] for k in keys if k in relay}
@@ -158,7 +200,7 @@ def _saved_exit(port):
         if fresh_install():
             raise _Error("此安装没有原家宽，请选择已保存的独立出口。")
         cfg = _read(HOME / "exit/config.yaml")
-        final, = [n for n in cfg["proxies"] if n.get("type") == "socks5"]
+        final = routing.home_exit(cfg)
         ip = final["server"]
     else:
         folder = _folder(port)
@@ -218,6 +260,12 @@ def _configuration(spec, port):
         nodes.append(via)
         chain = label + " → " + chain
     info = {"ip": str(ip) if ip else "", "name": name, "chain": chain}
+    ids = spec.get("backupNodeIDs", [])
+    if (not isinstance(ids, list) or len(ids) > 2 or not all(isinstance(i, str) and i for i in ids)
+            or len(set(ids)) != len(ids) or (ids and (relay == "none" or spec.get("nodeID") in ids))):
+        raise _Error("请选择主中转和最多两个互不重复的备用节点。")
+    if relay != "none":
+        info["relayCount"] = 1 + len(ids)
     if standalone:
         info["nodeExit"] = True
     # The verification listener bypasses Gate, so require an independent
@@ -235,6 +283,13 @@ def _configuration(spec, port):
         "proxy-groups": [{"name": "Gate", "type": "select", "proxies": ["REJECT", "Exit"]}],
         "rules": _rules(),
     }
+    if ids:
+        import subscriptions
+        backups = [subscriptions.node(i) for i in ids]
+        try:
+            routing.add_pool(settings, backups)
+        except (ValueError, KeyError, TypeError):
+            raise _Error("备用节点须使用可信 TLS，且各中转和出口地址不能重复。") from None
     return info, settings
 
 
@@ -250,10 +305,10 @@ def _probe_address(listener):
     auth = b"check:" + listener["users"][0]["password"].encode()
     header = b"Proxy-Authorization: Basic " + base64.b64encode(auth) + b"\n"
     try:
-        body = _command(["/usr/bin/curl", "-q", "-fsS", "--max-time", "10",
-                         "--connect-timeout", "5", "--proxy", f"http://{LOOPBACK}:{listener['port']}",
+        body = _command(["/usr/bin/curl", "-q", "-fsS", "--max-time", "6",
+                         "--connect-timeout", "3", "--proxy", f"http://{LOOPBACK}:{listener['port']}",
                          "--noproxy", "", "--proxy-header", "@-", "--proto", "=https", PROBE],
-                        12, header)
+                        8, header)
         address, = [line[3:] for line in body.decode("ascii").splitlines() if line.startswith("ip=")]
         ip = ipaddress.ip_address(address)
         if ip.is_global and not ip.is_multicast and not ip.is_reserved and "%" not in address:
@@ -271,9 +326,7 @@ def _discover(cfg):
     """Pin once in an isolated REJECT-only core. The real worker must match again."""
     with tempfile.TemporaryDirectory(dir="/tmp",prefix="routebar.pin.") as directory:
         root = Path(directory)
-        _write(root/"config.yaml",cfg)
-        worker = subprocess.Popen([str(CORE),"-d",directory],stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        worker = routing.start(CORE, root, cfg)
         try:
             deadline = time.monotonic()+6
             while worker.poll() is None and time.monotonic()<deadline:
@@ -301,15 +354,20 @@ def _discover(cfg):
 def _select(control, allow):
     args = ["/usr/bin/curl", "-q", "-fsS", "--max-time", "2", "--unix-socket",
             str(control), "--noproxy", "*"]
+    name = "Exit" if allow else "REJECT"
+    url = "http://localhost/proxies/Gate"
     _command(args + ["-X", "PUT", "-H", "Content-Type: application/json", "--data-binary",
-                     json.dumps({"name": "Exit" if allow else "REJECT"}),
-                     "http://localhost/proxies/Gate"], 3)
+                     json.dumps({"name": name}), url], 3)
+    state = json.loads(_command(args + [url], 3))
+    if state.get("type") != "Selector" or state.get("now") != name:
+        raise ValueError("Could not confirm gate")
     if not allow:
         _command(args + ["-X", "DELETE", "http://localhost/connections"], 3)
 
 
-def _status(folder, online, checked, token=""):
-    _write(folder / "status", {"online": online, "checked": checked, "token": token})
+def _status(folder, online, checked, token="", active=0):
+    _write(folder / "status", {"online": online, "checked": checked, "token": token,
+                               "interval": INTERVAL, "activeRelay": active})
 
 
 def _fresh(folder):
@@ -317,7 +375,9 @@ def _fresh(folder):
         data = _read(folder / "status")
     except FileNotFoundError:
         return {"online": False, "checked": 0}
-    if not 0 <= time.time() - data["checked"] <= INTERVAL + 15 or not _running(folder):
+    # Pre-2.5 workers still check every minute, until replaced by their owner.
+    ttl = INTERVAL + 10 if data.get("interval") == INTERVAL else 75
+    if not 0 <= time.time() - data["checked"] <= ttl or not _running(folder):
         data["online"] = False
     return data
 
@@ -343,10 +403,13 @@ def _listening(pid, port):
     }
 
 
-def _supervise(folder, child, control, stopping):
-    expected = _read(folder / "lane.json")["ip"]
-    config = _read(folder / "config.yaml")
+def _supervise(folder, child, control, stopping, config=None, expected=None):
+    if config is None:
+        expected = _read(folder / "lane.json")["ip"]
+        config = _read(folder / "config.yaml")
     listener, = config["listeners"]
+    names = routing.pool(config)
+    active = 0
     # A new core always starts on REJECT. Wait for a *new*, private controller.
     deadline = time.monotonic() + 8
     while not stopping() and child.poll() is None and time.monotonic() < deadline:
@@ -359,27 +422,42 @@ def _supervise(folder, child, control, stopping):
         time.sleep(0.1)
     else:
         raise RuntimeError
+    if names:
+        routing.select(control, names[active])
     last, due, token = time.time(), 0, ""
     while not stopping() and child.poll() is None:
         now = time.time()
         if now < last or now - last > 5:  # wake or a discontinuous clock
             _select(control, False)
-            _status(folder, False, 0)
+            _status(folder, False, 0, active=active)
             due = 0
         request = folder / "check"
         new = _read(request) if request.exists() else ""
         if new != token or now >= due:
             token = new
-            start = time.time()
-            ok = _probe(listener, expected)
-            end = time.time()
-            if stopping() or child.poll() is not None:
-                break
-            # A probe that spanned sleep cannot establish current identity.
-            ok = ok and 0 <= end - start <= 13
-            _select(control, ok)
-            _status(folder, ok, int(end), token)
-            due = end + (INTERVAL if ok else 15)
+            # Probe the current hop first. Hold the public gate closed for
+            # all retries and never repin the expected address on mismatch.
+            count = len(names) or 1
+            for attempt in range(count):
+                if stopping() or child.poll() is not None:
+                    return
+                if attempt:
+                    active = (active + 1) % count
+                    routing.select(control, names[active])
+                start = time.time()
+                ok = _listening(child.pid, config["port"]) and _probe(listener, expected)
+                end = time.time()
+                if stopping() or child.poll() is not None:
+                    return
+                ok = ok and 0 <= end - start <= 8
+                _select(control, ok)
+                if ok:
+                    break
+                # No completion token until all candidates have failed.
+                if attempt + 1 < count:
+                    _status(folder, False, 0, active=active)
+            _status(folder, ok, int(end), token, active)
+            due = end + (INTERVAL if ok else RETRY)
         last = time.time()
         time.sleep(0.5)
 
@@ -402,11 +480,15 @@ def _worker(port):
         # directory names out of that path and isolate each core restart.
         with tempfile.TemporaryDirectory(prefix="routebar.", dir="/tmp") as tmp:
             control = Path(tmp) / "api"
-            child = subprocess.Popen([str(CORE), "-d", str(folder), "-ext-ctl-unix", str(control)],
-                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL)
+            cfg = _read(folder / "config.yaml", require_sealed=True)
+            meta = _read(folder / "lane.json", require_sealed=True)
+            if (cfg["port"] != port or cfg["listeners"][0]["proxy"] != "Exit"
+                    or cfg["proxy-groups"][0]["proxies"] != ["REJECT", "Exit"]
+                    or cfg["profile"]["store-selected"] or not meta["ip"]):
+                raise ValueError("Unsafe worker configuration")
+            child = routing.start(CORE, tmp, cfg, control)
             try:
-                _supervise(folder, child, control, lambda: done)
+                _supervise(folder, child, control, lambda: done, cfg, meta["ip"])
             finally:
                 # If controller commands fail, terminating the private core
                 # shuts down its listener and every connection, even mid-probe.
@@ -440,6 +522,8 @@ def _folder(port):
 def _install(folder, port):
     worker = folder / "worker.py"
     _write(worker, Path(__file__).read_bytes())
+    for helper in ("relay.py", "vault.py"):
+        _write(folder / helper, Path(__file__).with_name(helper).read_bytes())
     bundled = Path.home() / "Applications/RouteBar.app/Contents/Resources/Python/bin/python3"
     python = str(bundled) if bundled.is_file() and os.access(bundled, os.X_OK) else "/usr/bin/python3"
     agent = {"Label": _label(port),
@@ -530,8 +614,8 @@ def create(spec: dict) -> int:
                     raise _Error("无法锁定该节点的公网出口。")
             folder.mkdir(mode=0o700)
             try:
-                _write(folder / "lane.json", info)
-                _write(folder / "config.yaml", cfg)
+                _store(folder / "lane.json", info)
+                _store(folder / "config.yaml", cfg)
                 _install(folder, port)
                 if not _wait(folder):
                     raise _Error("无法确认指定出口 IP，已拒绝启用。请检查代理和目标 IP。")
@@ -551,15 +635,23 @@ def list_lanes() -> list:
         if not folder.name.isdecimal() or int(folder.name) not in PORTS or folder.is_symlink():
             continue
         try:
-            info = _read(folder / "lane.json")
+            path = folder / "lane.json"
+            raw = json.loads(path.read_bytes())
+            info = _decode(path, raw)
+            encrypted = vault.is_sealed(raw)
             status = _fresh(folder)
         except FileNotFoundError:
             continue
         ip = ipaddress.ip_address(info["ip"])
         masked = (".".join(str(ip).split(".")[:2]) + ".*.*" if ip.version == 4 else
                   ":".join(ip.exploded.split(":")[:2]) + ":…")
-        result.append(dict(port=int(folder.name), name=info["name"], chain=info["chain"],
-                           ip=masked, nodeExit=bool(info.get("nodeExit")), online=status["online"], checked=status["checked"]))
+        row = dict(port=int(folder.name), name=info["name"], chain=info["chain"],
+                   ip=masked, nodeExit=bool(info.get("nodeExit")), online=status["online"],
+                   checked=status["checked"], interval=status.get("interval", INTERVAL if encrypted else 60),
+                   encrypted=encrypted)
+        if info.get("relayCount"):
+            row.update(relayCount=info["relayCount"], activeRelay=status.get("activeRelay", 0))
+        result.append(row)
     return result
 
 

@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 4 * 1024 * 1024
 # Replace a hash only after reviewing the displayed image and metadata for personal data.
 DEMO_IMAGES = {
+    "protection.png": "c856d3d68c10e779a83ae4e4244bd0cec084ba75d3d60274a266e1582dca06c2",
+    "standby.png": "0e165d38c4268aba5a95de631379ffcfa683601b5165ea55063c913e966325a2",
     "apps-dark.png": "e45434a1fee6845456f582562e0a27e448d889f54a3a93103dd0c3d7aaf21273",
     "apps.png": "250f8d59ca5ef245555fe603ec0f838b298dac026421478f64adda27833d770b",
     "chain.png": "4017385b06fc951aa72c6b532c7df9c0b0f43465fd5f0ba297e3a0630edbd153",

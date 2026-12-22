@@ -20,6 +20,8 @@ import routebar_mcp as mcp
 
 class FreshInstall(unittest.TestCase):
     def setUp(self):
+        from vault_double import fake_vault
+        fake_vault(self)
         ctx = ExitStack()
         self.addCleanup(ctx.close)
         self.user = Path(ctx.enter_context(tempfile.TemporaryDirectory()))

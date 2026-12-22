@@ -17,6 +17,9 @@ import unicodedata
 from urllib.parse import parse_qs, unquote, urlsplit
 import uuid
 
+import vault
+import relay
+
 ROOT = Path.home() / "Library/Application Support/RouteBar/Subscriptions"
 MAX_BYTES = 4 * 1024 * 1024
 MAX_NODES = 4096
@@ -66,7 +69,7 @@ def _safe(fn):
     def wrapped(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except _Error:
+        except (_Error, vault.VaultError):
             raise
         except (ValueError, OSError, AttributeError, TypeError, IndexError, KeyError,
                 OverflowError, RecursionError, subprocess.SubprocessError):
@@ -350,12 +353,20 @@ def _editing():
 
 
 def _save(sid, name, url, nodes):
-    dest = _path(sid)
     record = dict(name=name, url=url, nodes=nodes, updated=int(time.time()))
+    _store(sid, record)
+
+
+def _store(sid, record):
+    dest = _path(sid)
+    purpose = "feed." + sid
+    sealed = vault.seal(record, purpose)
+    if not vault.is_sealed(sealed) or vault.open_sealed(sealed, purpose) != record:
+        raise _Error("无法核对加密订阅，原文件未改变。")
     fd, temp = tempfile.mkstemp(dir=ROOT)
     try:
         with os.fdopen(fd, "wb") as stream:
-            stream.write(json.dumps(record, ensure_ascii=False).encode())
+            stream.write(json.dumps(sealed, ensure_ascii=False).encode())
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temp, dest)
@@ -365,9 +376,33 @@ def _save(sid, name, url, nodes):
 
 def _load(sid):
     try:
-        return json.loads(_path(sid).read_bytes())
+        record = json.loads(_path(sid).read_bytes())
+        if vault.is_sealed(record):
+            record = vault.open_sealed(record, "feed." + sid)
+        if not isinstance(record, dict) or not isinstance(record.get("nodes"), dict):
+            raise _Error("订阅格式异常，已保留原文件。")
+        return record
     except FileNotFoundError:
         raise _Error("找不到订阅，请刷新后重试。") from None
+
+
+def _records():
+    for path in sorted(ROOT.glob("*.json")):
+        if re.fullmatch(ID, path.stem):
+            yield path.stem, json.loads(_path(path.stem).read_bytes())
+
+
+def counts():
+    states = [vault.is_sealed(record) for _, record in _records()]
+    return sum(states), len(states) - sum(states)
+
+
+@_safe
+def secure():
+    with _editing():
+        for sid, raw in _records():
+            if not vault.is_sealed(raw):
+                _store(sid, _load(sid))
 
 
 @_safe
@@ -377,11 +412,8 @@ def catalog() -> list:
         sid = path.stem
         if not re.fullmatch(ID, sid):
             continue
-        try:
-            record = json.loads(_path(sid).read_bytes())
-        except FileNotFoundError:
-            continue
-        nodes = [dict(id=key, name=_node_label(p, "节点"), kind=p["type"], insecure=bool(p.get("skip-cert-verify")))
+        record = _load(sid)
+        nodes = [dict(id=key, name=_node_label(p, "节点"), kind=p["type"], relayEligible=relay.eligible(p), insecure=bool(p.get("skip-cert-verify")))
                  for key, p in record["nodes"].items()]
         result.append(dict(id=sid, name=_display(record["name"], "订阅"), updated=record["updated"],
                            refreshable=bool(record["url"]), nodes=nodes))

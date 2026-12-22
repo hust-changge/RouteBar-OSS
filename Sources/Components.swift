@@ -181,10 +181,21 @@ struct RouteCard: View {
                 }
                 HStack(spacing:6) {
                     Image(systemName:"arrow.triangle.branch").foregroundStyle(.secondary)
-                    Text(route.chain).lineLimit(2)
+                    Text((route.relayStatus == nil ? "" : "主线路 · ") + route.chain).lineLimit(2)
                     Spacer()
                     Text("端口 \(String(route.port))").monospacedDigit().foregroundStyle(.secondary)
                 }.font(.callout)
+                if route.encrypted != nil || route.relayStatus != nil {
+                    HStack(spacing: 12) {
+                        if let encrypted = route.encrypted {
+                            Label(encrypted ? "配置已加密" : "配置未加密", systemImage: encrypted ? "lock.fill" : "lock.open")
+                                .foregroundStyle(encrypted ? teal : Color.orange)
+                        }
+                        if let status = route.relayStatus {
+                            Label(status, systemImage: "arrow.triangle.branch").foregroundStyle(.secondary)
+                        }
+                    }.font(.caption)
+                }
                 HStack {
                     if !assigned.isEmpty {
                         HStack(spacing:-4) { ForEach(assigned.prefix(7)) { app in AppIcon(path:app.path,size:24) } }
@@ -203,7 +214,7 @@ struct RouteCard: View {
                 if let last = model.checked[route.port] {
                     Text((last.1 ? "手动核验通过" : "核验未通过") + " · " + last.0.formatted(date:.omitted,time:.standard))
                         .font(.caption).foregroundStyle(last.1 ? teal : .orange)
-                } else { Text(route.isHome ? "已有线路 · 约每 5 分钟复查" : "独立守护 · 约每分钟复查").font(.caption).foregroundStyle(.secondary) }
+                } else { Text(route.cadence).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 if !route.isHome {
                     Button("删除",role:.destructive) { model.remove(route) }.disabled(global || !assigned.isEmpty)

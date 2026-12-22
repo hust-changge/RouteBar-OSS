@@ -216,6 +216,17 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(snapshot(setup.dest), snapshot(setup.app))
         self.assertFalse(self.count("/bin/launchctl") or self.count("/usr/bin/osascript"))
 
+    def test_upgrade_from_240_keeps_user_data_and_guard(self):
+        self.legacy("2.4.0")
+        self.app_info(self.setup.dest, "2.4.0")
+        before = snapshot(self.setup.support)
+        self.assertEqual(self.setup.preflight(), "upgrade")
+        self.setup.apply("upgrade")
+        self.assertEqual(self.setup.preflight(), "installed")
+        for name, content in before.items():
+            self.assertEqual((self.setup.support / name).read_bytes(), content)
+        self.assertFalse(self.count("/bin/launchctl") or self.count("/usr/bin/osascript"))
+
     def test_upgrade_from_230_preserves_fresh_install_and_active_job(self):
         setup = self.setup
         self.legacy("2.3.0")

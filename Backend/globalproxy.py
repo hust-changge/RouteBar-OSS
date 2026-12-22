@@ -72,10 +72,10 @@ def status(routes,apps):
 
 def _expected(port):
     if port == HOME:
-        cfg=json.loads((lanes.HOME/"exit/config.yaml").read_bytes())
+        cfg=lanes._read(lanes.HOME/"exit/config.yaml")
         addr,=[n["server"] for n in cfg["proxies"] if n.get("type")=="socks5"]
     else:
-        addr=json.loads((lanes._folder(port)/"lane.json").read_bytes())["ip"]
+        addr=lanes._read(lanes._folder(port)/"lane.json")["ip"]
     return str(ipaddress.ip_address(addr))
 
 

@@ -19,6 +19,8 @@ import lanes
 import subscriptions
 import globalproxy
 import mcp_settings
+import vault
+import home_upgrade
 from contextlib import contextmanager
 
 ROOT = Path.home() / "Library/Application Support/ClaudeMuseNetwork"
@@ -48,7 +50,7 @@ def require(value, message):
 
 
 def read(path):
-    return json.loads((ROOT / path).read_bytes())
+    return lanes._read(ROOT / path)
 
 
 def pid_of(suffix):
@@ -101,7 +103,8 @@ def home_info(proc, listen):
         worker = pid_of("home")
         owned = any(HOME in ports and 17898 in ports and proc.get(pid, (None,""))[0] == worker and worker and
                     proc[pid][1] == str(lanes.CORE) for pid, ports in listen.items())
-        ok = bool(owned and 0 <= time.time()-checked <= 360 and " OPEN verified" in f.read_text()
+        fast = (ROOT/"guard-25/required").is_file()
+        ok = bool(owned and 0 <= time.time()-checked <= (50 if fast else 360) and " OPEN verified" in f.read_text()
                   and controller("exit/control.sock", "proxies/VerifiedHome").get("now") == node["name"])
         app = read("app-routing/route.json")
         job = pid_of("app-routing")
@@ -200,7 +203,17 @@ def status():
         engine = (front and any(HOME in ports and table.get(pid,(None,""))[1] == str(lanes.CORE)
                                 for pid, ports in listen.items()) and
                   owned("service-dns",17953) and owned("muse-dns",17954))
-    return dict(fresh=fresh, globalProxy=globalproxy.status(routes,apps),
+    security = dict(homeUpgraded=False, homeEncrypted=False, backupNodeIDs=[], plainFeeds=0, protectedFeeds=0)
+    try:
+        protected, plain = subscriptions.counts()
+        security.update(protectedFeeds=protected, plainFeeds=plain)
+        if not fresh and (ROOT/"exit/config.yaml").is_file():
+            extra, details = home_upgrade.details(ROOT, read("exit/config.yaml"), feeds)
+            security.update(extra)
+            home.update(details)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        issue = "无法确认加密配置，检查钥匙串授权和配置文件。"
+    return dict(fresh=fresh, security=security, globalProxy=globalproxy.status(routes,apps),
                 feeds=feeds, engineReady=engine, routes=routes, apps=apps, bridge=healthy, extensionReady=active, front=front,
                 systemProxy=bool(re.search(r"Enable\s*:\s*1\b",proxy)), tun=tun,
                 corp=any(e.endswith("/CorpLink.app/Contents/MacOS/CorpLink") for _,e in table.values()),
@@ -281,6 +294,19 @@ def request(req):
     action = req["action"]
     if action == "status":
         return ""
+    if action == "authorizeVault":
+        vault.authorize()
+        return "已核对本机钥匙串密钥。"
+    if action in ("homeRelays", "secureStorage"):
+        fresh = lanes.fresh_install(STORE)
+        if action == "homeRelays":
+            require(not fresh and isinstance(req.get("backupNodeIDs"),list), "此安装没有可配置的原家宽。")
+        if not fresh:
+            home_upgrade.enable(ROOT, req.get("backupNodeIDs") if action == "homeRelays" else None)
+        if action == "secureStorage":
+            subscriptions.secure()
+            return "已加密现有订阅及兼容的原家宽。独立旧线路和历史备份保持原样。"
+        return "已保存，当前健康连接不会中断。新的中转顺序在守护下次启动或原线路阻断后生效。"
     if action == "mcp_settings":
         return mcp_settings.configure(req.get("enabled"),req.get("mode"))
     if action == "global":
@@ -364,13 +390,13 @@ def main():
     message, ok = "", False
     try:
         req = json.loads(sys.stdin.buffer.read(30 * 1024 * 1024))
-        if req.get("action") in ("create","bind","remove","verify","global","subscribe","refresh","unsubscribe","mcp_settings"):
+        if req.get("action") in ("authorizeVault","secureStorage","homeRelays","create","bind","remove","verify","global","subscribe","refresh","unsubscribe","mcp_settings"):
             with operation():
                 message = request(req)
         else:
             message = request(req)
         ok = True
-    except (_Issue, bindings._Issue, lanes._Error, subscriptions._Error,
+    except (_Issue, vault.VaultError, home_upgrade.Problem, bindings._Issue, lanes._Error, subscriptions._Error,
             globalproxy.mac._Issue, mcp_settings._Issue) as e:
         message = str(e)
     except ValueError:

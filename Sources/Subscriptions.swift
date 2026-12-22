@@ -150,7 +150,7 @@ private struct FeedCard: View {
                 Button("移除…", role: .destructive) { update(remove: true) }
             }.padding(16)
             if nodes.prefix(limit).contains(where: { $0.insecure }) {
-                Text("跳过证书校验的节点不能直接用作出口，请改选验证证书的节点。")
+                Text("跳过证书校验的节点不能直接用作出口，也不能用来自动切换中转。")
                     .font(.caption).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.bottom, 12)
             }
@@ -269,6 +269,7 @@ private struct NodeExitEditor: View {
 struct RelayNodePicker: View {
     let feeds: [Feed]
     @Binding var selection: String
+    var placeholder = "搜索并选择订阅节点"
     @State private var showing = false
     @State private var query = ""
 
@@ -278,7 +279,7 @@ struct RelayNodePicker: View {
                 return publicRouteLabel(feed.name) + " · " + publicRouteLabel(node.name)
             }
         }
-        return "搜索并选择订阅节点"
+        return placeholder
     }
     private var results: [(feed: Feed, nodes: [RelayNode])] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -427,7 +428,7 @@ struct ImportSubscription: View {
             HStack {
                 Text("导入订阅").font(.title2).fontWeight(.bold)
                 Spacer()
-                Label("本机管理", systemImage: "lock.shield.fill").font(.callout).foregroundStyle(teal)
+                Label("钥匙串保护", systemImage: "lock.shield.fill").font(.callout).foregroundStyle(teal)
             }
             TextField("订阅名称（最多 24 个字符）", text: $name).accessibilityLabel("订阅名称")
             Picker("导入方式", selection: $source) {
@@ -436,7 +437,7 @@ struct ImportSubscription: View {
             if source == .url {
                 SecureField("HTTPS 订阅链接", text: $url)
                     .privacySensitive().accessibilityLabel("HTTPS 订阅链接")
-                Text("本机会直接向订阅服务商请求节点，并将链接保存在本机私有配置中，供手动刷新使用。")
+                Text("本机会直接向订阅服务商请求节点。订阅链接和节点参数加密保存在本机，密钥由 macOS 钥匙串保管。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack {

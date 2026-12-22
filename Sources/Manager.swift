@@ -17,6 +17,11 @@ struct InspectorView: View {
         }.padding(.horizontal,16).padding(.vertical,13)
     }
     var body: some View {
+        if let security = state.security {
+            ProtectionSettings(state: state, security: security)
+        } else {
+            KeychainAuthorization()
+        }
         Surface {
             check("shield.checkered","ProxyBridge 网络扩展","按应用处理连接，不接管系统 DNS。",state.extensionReady ? "已启用":"未就绪",state.extensionReady)
             Divider().padding(.leading,52)
@@ -35,7 +40,7 @@ struct InspectorView: View {
             check("cable.connector","家宽虚拟网卡","仅检查 RouteBar 本身，不修改系统路由。",state.tun.map { $0 ? "已开启" : "已关闭" } ?? "未知",state.tun == true ? false : nil)
         }
         Text("保护范围").font(.headline)
-        Text("核验失败时，专用线路拒绝新连接并断开该线路已有连接。登录、唤醒和两次检查之间仍有时间窗口。外部浏览器、独立 CLI、系统 DNS 及云端任务需单独确认。")
+        Text("新版守护约每 15 秒复核固定 IP，失败时阻断连接，约 5 秒后重试。登录、唤醒和两次检查之间仍有时间窗口。外部浏览器、独立 CLI、系统 DNS 及云端任务需单独确认。")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
         HStack {
             Button("打开规则备份") {
@@ -224,6 +229,8 @@ struct Manager: View {
                                     InspectorView(state:data)
                                 }
                             }.disabled(model.busy != nil)
+                        } else if model.failure && model.section == .health {
+                            KeychainAuthorization().disabled(model.busy != nil)
                         } else if !model.failure {
                             ProgressView("正在检查本机分流…").frame(maxWidth:.infinity).padding(.top,100)
                         }

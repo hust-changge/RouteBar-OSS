@@ -14,6 +14,8 @@ import subscriptions as sub
 
 class MigrationTests(unittest.TestCase):
     def setUp(self):
+        from vault_double import fake_vault
+        fake_vault(self)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)

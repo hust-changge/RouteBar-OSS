@@ -16,6 +16,7 @@ struct LaneEditor: View {
     @State private var relayUser = ""
     @State private var relayPassword = ""
     @State private var nodeID = ""
+    @State private var backupNodeIDs: [String] = []
     @State private var useSaved = false
     @State private var exitPort = homePort
     @State private var issue = ""
@@ -27,6 +28,14 @@ struct LaneEditor: View {
     private var selectedNode: RelayNode? {
         feeds.lazy.compactMap { $0.nodes.first { $0.id == nodeID } }.first
     }
+    private var primaryInsecure: Bool {
+        relay == "node" ? selectedNode?.insecure == true : (relay == "home" && model.data?.security?.homeInsecure == true)
+    }
+    private var backupChoices: BackupRelays {
+        let excluded = relay == "home" ? model.data?.security?.homePrimaryIDs ?? [] : (relay == "node" ? [nodeID] : [])
+        return BackupRelays(feeds, excluding: excluded)
+    }
+
     private var saved: Lane? { reusable.first { $0.port == exitPort } }
     private var relayName: String {
         switch relay {
@@ -92,6 +101,13 @@ struct LaneEditor: View {
             spec["relayUser"] = relayUser
             spec["relayPassword"] = relayPassword
         }
+        if relay != "none" && !backupNodeIDs.isEmpty {
+            guard !primaryInsecure, backupChoices.accepts(backupNodeIDs) else {
+                issue = "中转节点已变化，请重新选择符合要求的节点。"
+                return
+            }
+            spec["backupNodeIDs"] = backupNodeIDs
+        }
         if useSaved {
             guard let lane = saved else { issue = "请重新选择已保存的出口。"; return }
             spec["exitPort"] = lane.port
@@ -156,9 +172,16 @@ struct LaneEditor: View {
                     Text("请先到「机场订阅」导入节点。").foregroundStyle(.secondary).font(.callout)
                 } else {
                     RelayNodePicker(feeds: feeds, selection: $nodeID)
-                    if selectedNode?.insecure == true {
-                        Text("该节点跳过 TLS 证书校验，建议选择其他节点。").font(.callout).foregroundStyle(.orange)
-                    }
+                }
+            }
+            if primaryInsecure {
+                Text("该中转跳过 TLS 证书校验，无法设置自动切换。请改选校验证书的节点。")
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            } else if relay != "none" && (relay != "node" || selectedNode != nil) && !feeds.isEmpty {
+                BackupRelayPicker(choices: backupChoices, ids: $backupNodeIDs)
+                if !backupNodeIDs.isEmpty {
+                    Text("故障时先阻断连接，再按顺序尝试备用中转。仅在最终出口 IP 匹配后恢复连接。")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -248,6 +271,11 @@ struct LaneEditor: View {
             .background(Color(nsColor: .windowBackgroundColor))
             .disabled(model.busy != nil).interactiveDismissDisabled(model.busy != nil)
             .onAppear(perform: prepare)
+            .onChange(of: relay) { _, _ in backupNodeIDs = [] }
+            .onChange(of: nodeID) { _, _ in backupNodeIDs.removeAll { $0 == nodeID } }
+            .onChange(of: primaryInsecure) { _, insecure in
+                if insecure { backupNodeIDs = [] }
+            }
             .onDisappear(perform: clearCredentials)
     }
 }

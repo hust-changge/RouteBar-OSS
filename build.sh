@@ -25,7 +25,10 @@ cp LICENSE THIRD_PARTY.md "$app/Contents/Resources/"
 cp build/Engine/mihomo "$app/Contents/Helpers/"
 cp build/Engine/NOTICE "$app/Contents/Resources/LICENSE-mihomo.txt"
 Tools/bundle-python.sh "$app/Contents/Resources/Python"
-cp Backend/{control,bindings,bridge_template,fresh_bridge,lanes,stage_routes,subscriptions,home,gateway,macproxy,globalproxy,mcp_settings,mcp_stdio,routebar_mcp}.py "$app/Contents/Resources/Backend/"
+xcrun swiftc -file-prefix-map "$PWD=." -parse-as-library -swift-version 5 -target arm64-apple-macosx14.0 \
+  -module-name RouteBarVault Tools/RouteBarVault.swift -o "$app/Contents/Helpers/RouteBarVault"
+codesign --force --identifier org.routebar.vault --sign - --timestamp=none "$app/Contents/Helpers/RouteBarVault"
+cp Backend/{vault,relay,home_upgrade,control,bindings,bridge_template,fresh_bridge,lanes,stage_routes,subscriptions,home,gateway,macproxy,globalproxy,mcp_settings,mcp_stdio,routebar_mcp}.py "$app/Contents/Resources/Backend/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -39,8 +42,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>RouteBar</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>6</string>
-<key>CFBundleShortVersionString</key><string>2.4.0</string>
+<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>2.5.0</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

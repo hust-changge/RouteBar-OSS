@@ -63,6 +63,8 @@ def b64(value):
 
 class SubscriptionTests(unittest.TestCase):
     def setUp(self):
+        from vault_double import fake_vault
+        fake_vault(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "Subscriptions"
@@ -72,6 +74,36 @@ class SubscriptionTests(unittest.TestCase):
         network = patch.object(subs, "_fetch", side_effect=AssertionError("unexpected fetch"))
         self.fetch = network.start()
         self.addCleanup(network.stop)
+
+    def test_encrypted_writes_and_idempotent_legacy_migration(self):
+        sid = subs.add("Demo", url=URL, text=FEED)
+        path = self.root/(sid + ".json")
+        self.assertEqual(subs.counts(), (1,0))
+        self.assertNotIn("demo-password", path.read_text())
+        self.assertNotIn(URL, path.read_text())
+        before = subs._load(sid)
+        path.write_text(json.dumps(before))
+        self.assertEqual(subs.counts(), (0,1))
+        subs.secure()
+        secured = path.read_bytes()
+        self.assertEqual(before, subs._load(sid))
+        self.assertEqual(subs.counts(), (1,0))
+        subs.secure()
+        self.assertEqual(path.read_bytes(), secured)
+
+    def test_no_plaintext_fallback_on_keychain_error(self):
+        with patch.object(subs.vault, "seal", side_effect=subs.vault.VaultError):
+            with self.assertRaises(subs.vault.VaultError):
+                subs.add("Demo", text=FEED)
+        self.assertFalse(list(self.root.glob("*.json")))
+        sid = subs.add("Demo", url=URL, text=FEED)
+        path = self.root/(sid + ".json")
+        saved = path.read_bytes()
+        with patch.object(subs.vault, "open_sealed", side_effect=subs.vault.VaultError):
+            with self.assertRaises(subs.vault.VaultError):
+                subs.refresh(sid)
+        self.assertEqual(saved, path.read_bytes())
+        self.fetch.assert_not_called()
 
     def test_local_yaml_projection_and_permissions(self):
         sid = subs.add("测试", text=FEED.encode())

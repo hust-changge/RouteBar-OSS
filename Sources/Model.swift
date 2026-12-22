@@ -16,8 +16,24 @@ func family(_ port: Int) -> Int { port == frontPort ? homePort : port }
 struct Lane: Decodable, Identifiable {
     let port: Int, name: String, ip: String, chain: String, online: Bool, checked: Int
     let nodeExit: Bool?
+    var relayCount: Int?
+    var activeRelay: Int?
+    var interval: Int?
+    var encrypted: Bool?
     var id: Int { port }
     var isHome: Bool { port == homePort }
+    var relayStatus: String? {
+        guard let count = relayCount, count > 1 else { return nil }
+        let total = "\(count - 1) 个备用"
+        guard online, let current = activeRelay, (0..<count).contains(current) else { return total }
+        return total + (current == 0 ? " · 使用主中转" : " · 使用备用 \(current)")
+    }
+    var cadence: String {
+        if let interval, interval > 0 {
+            return "约每 \(interval) 秒复核" + (interval == 15 ? " · 失败后 5 秒重试" : "")
+        }
+        return isHome ? "已有线路 · 约每 5 分钟复查" : "独立守护 · 约每分钟复查"
+    }
     var checkedLabel: String {
         guard checked > 0 else { return "尚无记录" }
         let date = Date(timeIntervalSince1970: TimeInterval(checked))
@@ -41,9 +57,11 @@ struct Feed: Decodable, Identifiable {
 }
 struct RelayNode: Decodable, Identifiable {
     let id: String, name: String, kind: String, insecure: Bool
+    var relayEligible: Bool?
 }
 struct Snapshot: Decodable {
     let fresh: Bool?
+    var security: SecurityState?
     var isNewSetup: Bool { fresh == true }
     let feeds: [Feed], engineReady: Bool
     let routes: [Lane], apps: [Bound], bridge: Bool, extensionReady: Bool, front: Bool

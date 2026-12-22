@@ -178,6 +178,16 @@ def change():
         run("/usr/bin/ditto",str(SOURCE),str(staged))
         run("/usr/bin/codesign","--verify","--deep","--strict",str(staged))
         was_open = bool(app_pids())
+        helpers = ROOT / "guard-25"
+        helpers.mkdir(mode=0o700, exist_ok=True)
+        must(not helpers.is_symlink() and not (helpers/"required").exists(), "Check guard helpers")
+        for item in ("vault.py", "relay.py"):
+            expected = (SOURCE/"Contents/Resources/Backend"/item).read_bytes()
+            helper = helpers/item
+            if os.path.lexists(helper):
+                must(not helper.is_symlink() and helper.read_bytes()==expected, "Unrecognized helper")
+            else:
+                install_file(helper, expected)
         stop_menu()
         try:
             for path, data in files.items():

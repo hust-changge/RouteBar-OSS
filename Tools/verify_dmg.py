@@ -30,8 +30,11 @@ def verify(mount, temp):
         meta = plistlib.loads((contents/"Info.plist").read_bytes())
         assert meta["CFBundleIdentifier"] == identifier
         assert meta["CFBundleShortVersionString"] == setup.VERSION
-        assert meta["CFBundleVersion"] == "6"
-    assert setup.VERSION == "2.4.0" and setup.APP_ID == "org.routebar.app"
+        assert meta["CFBundleVersion"] == "7"
+    assert setup.VERSION == "2.5.0" and setup.APP_ID == "org.routebar.app"
+    helper = app/"Contents/Helpers/RouteBarVault"
+    check("/usr/bin/codesign", "--verify", "--strict", helper)
+    check(helper, "--crypto-test")
     pkg = resources/"ProxyBridge.pkg"
     assert hashlib.sha256(pkg.read_bytes()).hexdigest() == setup.OFFICIAL
     assert b"L4HJT32Z59" in check("/usr/sbin/pkgutil", "--check-signature", pkg)
@@ -94,7 +97,26 @@ def verify(mount, temp):
     assert data["fresh"] and data["engineReady"] and not data["apps"] and not data["routes"]
     assert not data["mcp"]["enabled"] and not data["globalProxy"]["enabled"] and not data["tun"]
     assert not data["issue"]
-    data=rpc({"action":"subscribe","name":"Demo","text":"proxies:\n- {name: Test, type: socks5, server: relay.example.com, port: 443}"})
+    # No production Keychain item in an installer smoke test. A separate
+    # self-test uses a disposable account. Here, import into a memory-only
+    # vault inside one isolated process and verify the stored envelope.
+    trial_code = """
+import sys, json
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import control, vault, subscriptions
+from unittest.mock import patch
+saved = {}
+def seal(obj, purpose):
+    saved[purpose] = obj
+    return {"routebarVault":1,"payload":"test"}
+with patch.object(vault, "seal", seal), patch.object(vault, "open_sealed", lambda obj, key: saved[key]):
+    control.request(dict(action="subscribe", name="Demo", text="proxies: [{name: Test, type: socks5, server: relay.example.com, port: 443}]"))
+    assert subscriptions.counts() == (1,0)
+    print(json.dumps(control.status()))
+"""
+    data=json.loads(check(trial.python,"-IB","-c",trial_code,str(backend),env=env))
+    assert data["security"]["protectedFeeds"] == 1 and not (trial.store/"vault-id").exists()
     assert len(data["feeds"])==1 and len(data["feeds"][0]["nodes"])==1
     assert not data["routes"] and not data["apps"]
     assert (trial.store/"Subscriptions").is_dir()
