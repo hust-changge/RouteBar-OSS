@@ -5,7 +5,7 @@
 <h1 align="center">RouteBar</h1>
 
 <p align="center"><strong>在 Mac 菜单栏里，为每个应用选择独立的公网出口。</strong></p>
-<p align="center">v2.5.0 · Apple 芯片 · macOS 14 及以上 · GPL-3.0-only</p>
+<p align="center">v2.5.0 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
 
 <p align="center">
   <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg"><strong>下载 DMG</strong></a> ·
@@ -585,9 +585,11 @@ Tools/package-dmg.sh
 
 若应用规则更新失败，程序会尝试恢复原始规则。无法确认回滚时先停止使用受影响应用，在 **保护状态 → 打开规则备份** 找到同一批次的 `apps.pbprofile` 和 `bridge.py`，将它们作为一对检查。旧版环境可结合原有部署记录比对。旧版回退还涉及 `home.py`、`exit/config.yaml`、服务 plist 及模板和原内核，请保持同一批次，避免单独替换文件。
 
-## 开源协议
+## 许可协议
 
-Copyright © 2026 RouteBar contributors. 原创代码、脚本与文档采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
+Copyright © 2026 RouteBar contributors. 本仓库的原创代码、脚本与文档采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。除第 2 条列明的 Anthropic 及相关主体外，使用者可依协议使用、修改、分发和商用。再分发时须保留版权声明、许可声明和第 2 条限制。
+
+此前按 GPL-3.0-only 发布的版本继续适用原许可。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
 
 ## 依赖与参考
 

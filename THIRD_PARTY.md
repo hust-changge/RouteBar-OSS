@@ -1,6 +1,6 @@
 # RouteBar 2.5.0 · 源码和第三方组件
 
-RouteBar 的原创代码、构建脚本和文档采用 GNU GPL 第 3 版（仅此版本，SPDX `GPL-3.0-only`）。版权归 RouteBar contributors 所有。完整协议见 [LICENSE](LICENSE)。本程序不提供担保。安装包中的各个独立组件保留各自的许可和版权声明。
+RouteBar 的原创代码、构建脚本和文档采用 MIT + NO CLAUDE（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）。版权归 RouteBar contributors 所有。完整协议见 [LICENSE](LICENSE)。本程序不提供担保。安装包中的各个独立组件保留各自的许可和版权声明。
 
 [RouteBar v2.5.0 源码及构建脚本](https://github.com/hust-changge/RouteBar-OSS/tree/v2.5.0) · [DMG 与配套源码下载](https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.0)
 
