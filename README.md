@@ -5,12 +5,12 @@
 <h1 align="center">RouteBar</h1>
 
 <p align="center"><strong>在 Mac 菜单栏里，为每个应用选择独立的公网出口。</strong></p>
-<p align="center"><a href="#从源码构建">主分支源码 2.5.1</a> · 安装包 v2.5.0 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
+<p align="center">v2.5.1 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
 
 <p align="center">
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg"><strong>下载 2.5.0 DMG</strong></a> ·
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg.sha256">SHA-256 校验文件</a> ·
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.0">版本说明</a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/RouteBar-2.5.1-macOS-arm64.dmg"><strong>下载 2.5.1 DMG</strong></a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/RouteBar-2.5.1-macOS-arm64.dmg.sha256">SHA-256 校验文件</a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.1">版本说明</a> ·
   <a href="SECURITY.md">安全与隐私</a>
 </p>
 
@@ -64,10 +64,10 @@ RouteBar 内置 Mihomo。使用同一内核的 Clash 客户端也能通过[进�
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c RouteBar-2.5.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c RouteBar-2.5.1-macOS-arm64.dmg.sha256
 ```
 
-看到 `RouteBar-2.5.0-macOS-arm64.dmg: OK` 再打开。若校验失败，请重新下载同一版本的两个文件。
+看到 `RouteBar-2.5.1-macOS-arm64.dmg: OK` 再打开。若校验失败，请重新下载同一版本的两个文件。
 
 > [!IMPORTANT]
 > 官方 ProxyBridge 安装包带开发者签名和 Apple 公证。RouteBar 应用及安装器使用本机临时签名，尚未通过 Developer ID 公证。首次打开时 macOS 可能提示无法验证开发者。请先核对来源和校验值，确认信任后参照 [Apple 对单个应用的打开说明](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) 操作。无需关闭 Gatekeeper。公司管理的设备可能需要 IT 授权。
@@ -485,10 +485,10 @@ Claude Desktop 与 Claude Code 在现有 `mcpServers` 对象内合并 `routebar`
 
 ### 从源码构建
 
-以下命令获取主分支的 2.5.1 源码并运行构建和测试。要复现当前发布的安装包，请将 `--branch main` 改为 `--branch v2.5.0`。
+以下命令获取与 2.5.1 安装包对应的源码，构建应用并运行测试。
 
 ```sh
-git clone --branch main https://github.com/hust-changge/RouteBar-OSS.git
+git clone --branch v2.5.1 https://github.com/hust-changge/RouteBar-OSS.git
 cd RouteBar-OSS
 ./build.sh
 /usr/bin/python3 -IB -m unittest discover -s Tests -v
@@ -532,7 +532,7 @@ gitleaks dir --redact=100 .
 
 ```sh
 Tools/package-dmg.sh
-/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.1-macOS-arm64.dmg  # 构建 v2.5.0 时相应修改文件名
+/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.1-macOS-arm64.dmg
 ```
 
 打包脚本将内核、Python、官方扩展安装包及相关许可放进独立的构建目录，然后生成 DMG 与 SHA-256 文件。检测脚本只读挂载镜像，验证签名和校验值，在临时用户目录检查首次部署、重复检测、离线订阅导入（内存测试替身）、三份模拟客户端配置和守护启动。测试使用模拟的扩展与登录任务，不会安装系统组件。管理员批准、真实网络扩展激活和办公内网可用性需要在目标 Mac 验证。
