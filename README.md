@@ -5,12 +5,12 @@
 <h1 align="center">RouteBar</h1>
 
 <p align="center"><strong>在 Mac 菜单栏里，为每个应用选择独立的公网出口。</strong></p>
-<p align="center">v2.5.1 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">商用须授权 · No Claude</a></p>
+<p align="center">v2.5.2 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">商用须授权 · No Claude</a></p>
 
 <p align="center">
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/RouteBar-2.5.1-macOS-arm64.dmg"><strong>下载 2.5.1 DMG</strong></a> ·
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/RouteBar-2.5.1-macOS-arm64.dmg.sha256">SHA-256 校验文件</a> ·
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.1">版本说明</a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.2/RouteBar-2.5.2-macOS-arm64.dmg"><strong>下载 2.5.2 DMG</strong></a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.2/RouteBar-2.5.2-macOS-arm64.dmg.sha256">SHA-256 校验文件</a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.2">版本说明</a> ·
   <a href="SECURITY.md">安全与隐私</a>
 </p>
 
@@ -37,11 +37,13 @@ RouteBar 内置 Mihomo。使用同一内核的 Clash 客户端也能通过[进�
 | --- | --- |
 | 只给 Chrome 换线 | 关闭全局代理，完全退出 Chrome，在[应用分流](#应用分流)里给它选另一个已核验的出口，再重新打开。其他应用的分配保持不变。 |
 | 中转坏了，仍用原来的家宽 IP | 给同一个最终代理[添加最多两个备用中转](#自动切换中转)。检测到故障后，RouteBar 先阻断该线路的普通流量，再换中转。只有最终 IP 与预期一致才恢复放行，全部失败时保持阻断。 |
-| 确认整条线路的响应速度 | 在 2.5.1 点[测延迟](#测量链路延迟)。每次请求都核对出口 IP，显示 3 次 HTTPS 请求的首字节延迟中位数，包含中转和最终代理的耗时。 |
+| 确认整条线路的响应速度 | 在菜单栏点[测延迟](#测量链路延迟)。每次请求都核对出口 IP，显示 3 次 HTTPS 请求的首字节延迟中位数，包含中转和最终代理的耗时。 |
 
 **怎么选？** 需要按应用固定出口、换中转时保持同一 IP，优先考虑 RouteBar。主要按域名分流、维护复杂规则集或自定义 DNS，沿用支持这些配置的 Clash 客户端更方便。RouteBar 只从 Clash 订阅导入支持的节点，不会套用原有分流规则和 DNS 设置。
 
-## 2.5 系列新功能
+## 2.5 系列更新
+
+**2.5.2 更新了[许可协议](LICENSE)**。原创代码、脚本和文档商用须事先获得作者书面授权，No Claude 条款继续适用。已安装 2.5.1 的用户可选择「仅更新应用」保留配置。
 
 | 功能 | 如何使用 |
 | --- | --- |
@@ -64,10 +66,10 @@ RouteBar 内置 Mihomo。使用同一内核的 Clash 客户端也能通过[进�
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c RouteBar-2.5.1-macOS-arm64.dmg.sha256
+shasum -a 256 -c RouteBar-2.5.2-macOS-arm64.dmg.sha256
 ```
 
-看到 `RouteBar-2.5.1-macOS-arm64.dmg: OK` 再打开。若校验失败，请重新下载同一版本的两个文件。
+看到 `RouteBar-2.5.2-macOS-arm64.dmg: OK` 再打开。若校验失败，请重新下载同一版本的两个文件。
 
 > [!IMPORTANT]
 > 官方 ProxyBridge 安装包带开发者签名和 Apple 公证。RouteBar 应用及安装器使用本机临时签名，尚未通过 Developer ID 公证。首次打开时 macOS 可能提示无法验证开发者。请先核对来源和校验值，确认信任后参照 [Apple 对单个应用的打开说明](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) 操作。无需关闭 Gatekeeper。公司管理的设备可能需要 IT 授权。
@@ -120,7 +122,7 @@ RouteBar 会自动打开。如果「应用分流」显示 **分流保护未就�
 
 | 检测结果 | 安装器行为 |
 | --- | --- |
-| 已有完整的 RouteBar 2.0 至 2.5.0 环境，使用 2.5.1 安装器 | 从菜单栏退出旧版后点 **仅更新应用**。保留后台、订阅、线路、应用规则、系统代理和 MCP 设置。原应用备份在 `~/Library/Application Support/RouteBar/Backups/app-日期-随机值/`。 |
+| 已有完整的 RouteBar 2.0 至 2.5.1 环境，使用 2.5.2 安装器 | 从菜单栏退出旧版后点 **仅更新应用**。保留后台、订阅、线路、应用规则、系统代理和 MCP 设置。原应用备份在 `~/Library/Application Support/RouteBar/Backups/app-日期-随机值/`。 |
 | 已有安装器对应的版本 | 可直接打开，不覆盖已安装的配置。若新装登录任务尚未注册，可继续设置。 |
 | 配置残缺、旧守护缺少配置指纹、规则不匹配、未知应用或路径异常 | 停止并保留原文件。先核对原有部署，不要为了通过检查而清空目录。 |
 | 1.x | 先看[从旧版迁移](#从旧版迁移)。旧迁移脚本不适用于新机。 |
@@ -485,10 +487,10 @@ Claude Desktop 与 Claude Code 在现有 `mcpServers` 对象内合并 `routebar`
 
 ### 从源码构建
 
-以下命令获取与 2.5.1 安装包对应的源码，构建应用并运行测试。
+以下命令获取与 2.5.2 安装包对应的源码，构建应用并运行测试。
 
 ```sh
-git clone --branch v2.5.1 https://github.com/hust-changge/RouteBar-OSS.git
+git clone --branch v2.5.2 https://github.com/hust-changge/RouteBar-OSS.git
 cd RouteBar-OSS
 ./build.sh
 /usr/bin/python3 -IB -m unittest discover -s Tests -v
@@ -532,7 +534,7 @@ gitleaks dir --redact=100 .
 
 ```sh
 Tools/package-dmg.sh
-/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.1-macOS-arm64.dmg
+/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.2-macOS-arm64.dmg
 ```
 
 打包脚本将内核、Python、官方扩展安装包及相关许可放进独立的构建目录，然后生成 DMG 与 SHA-256 文件。检测脚本只读挂载镜像，验证签名和校验值，在临时用户目录检查首次部署、重复检测、离线订阅导入（内存测试替身）、三份模拟客户端配置和守护启动。测试使用模拟的扩展与登录任务，不会安装系统组件。管理员批准、真实网络扩展激活和办公内网可用性需要在目标 Mac 验证。
@@ -617,7 +619,7 @@ Copyright © 2026 RouteBar contributors. 本仓库的原创代码、脚本与文
 
 第 2 条继续排除 Anthropic、其关联方以及为其利益运行的 Claude、Claude Code 等系统。商业授权不豁免该条款。
 
-历史版本沿用各自的许可。上方下载的 [v2.5.1 安装包和对应源码仍适用 MITNC-1.0](https://github.com/hust-changge/RouteBar-OSS/blob/v2.5.1/LICENSE)，此前按 GPL-3.0-only 发布的版本仍适用 GPL。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
+历史版本沿用各自的许可。[v2.5.1 安装包和对应源码仍适用 MITNC-1.0](https://github.com/hust-changge/RouteBar-OSS/blob/v2.5.1/LICENSE)，此前按 GPL-3.0-only 发布的版本仍适用 GPL。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
 
 ## 依赖与参考
 

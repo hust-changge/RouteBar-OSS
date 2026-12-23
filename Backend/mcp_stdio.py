@@ -14,7 +14,7 @@ import time
 
 MODERN = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-INFO = {"name": "routebar", "version": "2.5.1"}
+INFO = {"name": "routebar", "version": "2.5.2"}
 CAPABILITIES = {"tools": {"listChanged": True}}
 PREFIX = "io.modelcontextprotocol/"
 SUB = PREFIX + "subscriptionId"

@@ -1,8 +1,8 @@
-# RouteBar 主分支 · 源码和第三方组件
+# RouteBar 2.5.2 · 源码和第三方组件
 
 RouteBar 的原创代码、构建脚本和文档采用 RouteBar 非商业许可（商用须事先书面授权，保留 No Claude 条款，`LicenseRef-RouteBar-NC-NoClaude-1.0`）。版权归 RouteBar contributors 所有。完整协议见 [LICENSE](LICENSE)。本程序不提供担保。安装包中的各个独立组件保留各自的许可和版权声明。
 
-[RouteBar v2.5.1 源码及构建脚本](https://github.com/hust-changge/RouteBar-OSS/tree/v2.5.1) · [DMG 与配套源码下载](https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.1)
+[RouteBar v2.5.2 源码及构建脚本](https://github.com/hust-changge/RouteBar-OSS/tree/v2.5.2) · [DMG 与配套源码下载](https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.2)
 
 ## Mihomo v1.19.35
 
@@ -10,8 +10,8 @@ RouteBar 以独立进程运行 MetaCubeX 项目发布的 [macOS arm64 程序](ht
 
 | 配套材料 | 取用方式 |
 | --- | --- |
-| 对应源码、许可证、构建脚本、go.mod、go.sum | [同版源码压缩包](https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/mihomo-v1.19.35-source.tar.gz) · [上游提交 af0c8cd](https://github.com/MetaCubeX/mihomo/tree/af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0) |
-| 上游同版本 Go 依赖及附带声明 | [同版依赖压缩包](https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/mihomo-v1.19.35-vendor.tar.gz) · [原始 vendor.tar.gz](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/vendor.tar.gz) |
+| 对应源码、许可证、构建脚本、go.mod、go.sum | [同版源码压缩包](https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.2/mihomo-v1.19.35-source.tar.gz) · [上游提交 af0c8cd](https://github.com/MetaCubeX/mihomo/tree/af0c8cd6fe314e01cad8bb6bfbe3df717262a1a0) |
+| 上游同版本 Go 依赖及附带声明 | [同版依赖压缩包](https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.2/mihomo-v1.19.35-vendor.tar.gz) · [原始 vendor.tar.gz](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/vendor.tar.gz) |
 | 编译步骤与工具 | [上游构建工作流](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/.github/workflows/build.yml) · [上游发布的构建工具链](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/toolchain.tar.gz) |
 
 在有公开根证书包的 Linux 构建机上，依次解压源码和依赖。源码包来自上游标签 `v1.19.35`，依赖包解压后应当生成 `vendor/`。以该版本的工作流为准，选择 Darwin arm64 目标、Go 1.26、`CGO_ENABLED=0` 和 `with_gvisor`。上游构建还会更新公开根证书列表并写入版本和构建时间。以下示例可生成同目标程序，时间、工具链或证书差异会改变二进制摘要。

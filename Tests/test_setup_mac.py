@@ -217,8 +217,14 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.count("/bin/launchctl") or self.count("/usr/bin/osascript"))
 
     def test_upgrade_from_250_preserves_keychain_marker_and_guard(self):
-        self.legacy("2.5.0")
-        self.app_info(self.setup.dest, "2.5.0")
+        self.check_upgrade_from_25("2.5.0")
+
+    def test_upgrade_from_251_preserves_keychain_marker_and_guard(self):
+        self.check_upgrade_from_25("2.5.1")
+
+    def check_upgrade_from_25(self, version):
+        self.legacy(version)
+        self.app_info(self.setup.dest, version)
         write(self.setup.store / "vault-id", bytes(32))
         write(self.setup.base / "guard-25/required", b"1\n")
         before = snapshot(self.setup.support)

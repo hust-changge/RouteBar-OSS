@@ -5,7 +5,7 @@ unset SDKROOT
 umask 077
 cd "${0:A:h:h}"
 Tools/fetch-proxybridge.sh
-out=RouteBar-2.5.1-macOS-arm64.dmg
+out=RouteBar-2.5.2-macOS-arm64.dmg
 work="$(mktemp -d "$PWD/build/release-XXXXXXXX")"
 export ROUTEBAR_BUILD_DIR="$work"
 ./build.sh
@@ -28,8 +28,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>RouteBar</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>8</string>
-<key>CFBundleShortVersionString</key><string>2.5.1</string>
+<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleShortVersionString</key><string>2.5.2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -40,7 +40,7 @@ chmod -R a+rX "$root"
 codesign --force --sign - --timestamp=none "$app"
 chmod -R a+rX "$root"
 codesign --verify --strict --deep "$app"
-hdiutil create -quiet -fs HFS+ -volname 'RouteBar 2.5.1' -srcfolder "$root" -format UDZO   -imagekey zlib-level=7 "$work/$out"
+hdiutil create -quiet -fs HFS+ -volname 'RouteBar 2.5.2' -srcfolder "$root" -format UDZO   -imagekey zlib-level=7 "$work/$out"
 hdiutil verify -quiet "$work/$out"
 mv "$work/$out" "build/$out"
 (cd build && shasum -a 256 "$out" > "$out.sha256" && shasum -a 256 -c "$out.sha256")

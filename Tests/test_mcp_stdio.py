@@ -78,7 +78,7 @@ class WireTests(unittest.TestCase):
                 self.assertEqual(len(out),4)
                 hello = out[0]["result"]
                 self.assertEqual(hello["protocolVersion"],min(version,"2025-11-25"))
-                self.assertEqual(hello["serverInfo"],dict(name="routebar",version="2.5.1"))
+                self.assertEqual(hello["serverInfo"],dict(name="routebar",version="2.5.2"))
                 self.assertTrue(hello["capabilities"]["tools"]["listChanged"])
                 self.assertEqual(out[1]["result"],{})
                 self.assertNotIn("set_route",[t["name"] for t in out[2]["result"]["tools"]])

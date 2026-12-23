@@ -86,7 +86,7 @@ struct InstallerView: View {
                 Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:72,height:72)
                 VStack(alignment:.leading,spacing:5) {
                     Text(mode == "upgrade" ? "更新 RouteBar" : "RouteBar").font(.system(size:25,weight:.bold))
-                    Text("版本 2.5.1   ·   Apple 芯片   ·   仅当前用户").foregroundStyle(.secondary)
+                    Text("版本 2.5.2   ·   Apple 芯片   ·   仅当前用户").foregroundStyle(.secondary)
                 }
             }
             if mode == "error" {

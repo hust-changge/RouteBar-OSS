@@ -30,8 +30,8 @@ def verify(mount, temp):
         meta = plistlib.loads((contents/"Info.plist").read_bytes())
         assert meta["CFBundleIdentifier"] == identifier
         assert meta["CFBundleShortVersionString"] == setup.VERSION
-        assert meta["CFBundleVersion"] == "8"
-    assert setup.VERSION == "2.5.1" and setup.APP_ID == "org.routebar.app"
+        assert meta["CFBundleVersion"] == "9"
+    assert setup.VERSION == "2.5.2" and setup.APP_ID == "org.routebar.app"
     helper = app/"Contents/Helpers/RouteBarVault"
     check("/usr/bin/codesign", "--verify", "--strict", helper)
     check(helper, "--crypto-test")
@@ -41,6 +41,9 @@ def verify(mount, temp):
     assert (resources/"LICENSE-ProxyBridge.txt").is_file()
     for name in ("LICENSE", "THIRD_PARTY.md", "LICENSE-mihomo.txt", "Python/NOTICE.txt"):
         assert (app/"Contents/Resources"/name).read_bytes().strip()
+    for name in ("LICENSE", "THIRD_PARTY.md"):
+        bundled = app/"Contents/Resources"/name
+        assert bundled.read_bytes() == (Path(__file__).resolve().parents[1]/name).read_bytes(), name
     for path in installer.rglob("*"):
         if path.is_symlink():
             assert app in path.resolve().parents
