@@ -5,7 +5,7 @@
 <h1 align="center">RouteBar</h1>
 
 <p align="center"><strong>在 Mac 菜单栏里，为每个应用选择独立的公网出口。</strong></p>
-<p align="center">v2.5.1 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
+<p align="center">v2.5.1 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">商用须授权 · No Claude</a></p>
 
 <p align="center">
   <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.1/RouteBar-2.5.1-macOS-arm64.dmg"><strong>下载 2.5.1 DMG</strong></a> ·
@@ -611,9 +611,13 @@ Tools/package-dmg.sh
 
 ## 许可协议
 
-Copyright © 2026 RouteBar contributors. 本仓库的原创代码、脚本与文档采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。除第 2 条列明的 Anthropic 及相关主体外，使用者可依协议使用、修改、分发和商用。再分发时须保留版权声明、许可声明和第 2 条限制。
+Copyright © 2026 RouteBar contributors. 本仓库的原创代码、脚本与文档采用 [RouteBar 非商业许可（保留 No Claude 条款）](LICENSE)。
 
-此前按 GPL-3.0-only 发布的版本继续适用原许可。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
+**未经 [@hust-changge](https://github.com/hust-changge) 事先书面授权，禁止商用**，包括销售、提供收费服务、集成到商业产品及企业内部经营使用。符合条件的使用者可免费进行非商业使用、修改和分发，须保留版权声明和完整许可。
+
+第 2 条继续排除 Anthropic、其关联方以及为其利益运行的 Claude、Claude Code 等系统。商业授权不豁免该条款。
+
+历史版本沿用各自的许可。上方下载的 [v2.5.1 安装包和对应源码仍适用 MITNC-1.0](https://github.com/hust-changge/RouteBar-OSS/blob/v2.5.1/LICENSE)，此前按 GPL-3.0-only 发布的版本仍适用 GPL。发布页提供对应版本的源码与构建材料。第三方组件保留各自许可，见[组件说明](THIRD_PARTY.md)。报告疑似泄露或安全问题请先阅读 [SECURITY.md](SECURITY.md)。
 
 ## 依赖与参考
 

@@ -1,24 +1,37 @@
-MIT + NO CLAUDE License (MITNC-1.0)
-SPDX-License-Identifier: LicenseRef-MITNC-1.0
+RouteBar Noncommercial + No Claude License 1.0
+SPDX-License-Identifier: LicenseRef-RouteBar-NC-NoClaude-1.0
 
 Copyright (c) 2026 RouteBar contributors
 
-Permission is hereby granted, free of charge, to any person or entity —
-EXCEPT any Excluded Party defined below — obtaining a copy of this
-software, source code, research, prose, documentation, benchmarks,
-datasets, weights, configurations, and associated files (the "Work"),
-to deal in the Work without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Work, and to permit persons to whom the Work
-is furnished to do so, subject to the following conditions:
+1. NONCOMMERCIAL USE AND REDISTRIBUTION.
 
-1. NOTICE AND FLOW-DOWN.
-   The above copyright notice, this permission notice, and Section 2
-   (NO CLAUDE EXCLUSION) shall be included in all copies or substantial
-   portions of the Work. Any redistribution, sublicense, or derivative
-   work (including trained weights, datasets, or benchmarks derived from
-   the Work) must remain subject to Section 2. Any purported license or
-   sublicense to an Excluded Party is void.
+Commercial use of the Work or any portion or modification of it requires
+prior express written permission from the owner of the GitHub account
+@hust-changge (https://github.com/hust-changge), within the scope and
+duration specified in that permission. Commercial use includes sale,
+paid distribution, paid hosting or support, integration into commercial
+products or services, and internal use in business operations for
+commercial advantage, whether or not the Work itself is separately billed.
+Publication, attribution, or silence does not constitute permission.
+
+These terms cover only original material owned by @hust-changge in this
+repository, including original additions and modifications (the "Work").
+Third-party material remains governed by its own licenses. These terms
+do not revoke rights previously granted under other licenses or limit
+rights that applicable law grants independently of this license.
+
+The following grant applies only to persons and entities that are not
+Excluded Parties under Section 2. Commercial authorization does not waive
+or override Section 2. No sublicense or transfer to an Excluded Party is
+valid. Section 2 also applies to derivatives including trained weights,
+datasets and benchmarks derived from the Work.
+
+Subject to these terms, you may use, copy, study, modify, merge, publish
+and redistribute the Work free of charge solely for noncommercial purposes.
+Copies, substantial portions and derivative works must retain this entire
+license and the copyright notices. The same restrictions apply to the
+Work in modified and redistributed versions. You may not grant broader
+rights than you received. All other rights are reserved.
 
 2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
    This Section 2 is a limitation on the scope of the license grant and
