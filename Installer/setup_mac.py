@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 APP_ID = "org.routebar.app"
 # Match the exact pre-2.4 bundle ID without embedding a local developer identifier.
 # This identifies compatible versions only. Signature verification is separate.
@@ -131,7 +131,7 @@ class Setup:
             identifier = info.get("CFBundleIdentifier")
             legacy = (version in LEGACY_VERSIONS and isinstance(identifier, str) and
                       hashlib.sha256(identifier.encode()).hexdigest() == LEGACY_ID_SHA256)
-            need(legacy or (identifier == APP_ID and version in ("2.4.0", VERSION)),
+            need(legacy or (identifier == APP_ID and version in ("2.4.0", "2.5.0", VERSION)),
                  "请先核对已有应用版本，安装器不会覆盖未知版本或降级。")
             need(all(p.is_dir() and private(p) for p in (self.store,self.base)) and
                  (self.store/"Runtime").is_dir() and private(self.store/"Runtime") and

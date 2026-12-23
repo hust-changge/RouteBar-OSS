@@ -159,6 +159,43 @@ struct Surface<C: View>: View {
     }
 }
 
+struct LatencyRow: View {
+    @EnvironmentObject var model: Model
+    let route: Lane
+    var compact = false
+
+    var body: some View {
+        let testing = model.measuring == route.port
+        let available = route.online && model.data?.tun == false
+        let sample = model.timings[route.port]
+        HStack(spacing: 8) {
+            Image(systemName: "stopwatch").foregroundStyle(.secondary)
+            Text(compact ? "延迟" : "首字节延迟").foregroundStyle(.secondary)
+            if testing {
+                Text("测量中…").foregroundStyle(.secondary)
+            } else if let sample, available, sample.result.matches(route) {
+                Text("\(String(sample.result.ms)) ms")
+                    .fontWeight(.semibold).foregroundStyle(teal).monospacedDigit()
+                if !compact {
+                    Text("（" + sample.result.samples.map { String($0) }.joined(separator: " / ") + " ms）")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
+                Text(sample.date.formatted(date:.omitted, time:.standard))
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            } else {
+                Text(available ? "未测量" : "暂不可测").foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 3)
+            Button(sample == nil ? "测延迟" : "重新测量") { model.measure(route) }
+                .controlSize(compact ? .small : .regular)
+                .disabled(!available || model.busy != nil)
+                .accessibilityLabel("测量\(route.name)的链路延迟")
+        }
+        .font(compact ? .caption : .callout)
+        .help("通过所选线路访问 Cloudflare 3 次，显示从建立连接到收到首字节的耗时中位数。每次都要匹配固定出口 IP。")
+    }
+}
+
 struct RouteCard: View {
     @EnvironmentObject var model: Model
     let route: Lane
@@ -196,6 +233,7 @@ struct RouteCard: View {
                         }
                     }.font(.caption)
                 }
+                LatencyRow(route: route)
                 HStack {
                     if !assigned.isEmpty {
                         HStack(spacing:-4) { ForEach(assigned.prefix(7)) { app in AppIcon(path:app.path,size:24) } }

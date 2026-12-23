@@ -30,8 +30,8 @@ def verify(mount, temp):
         meta = plistlib.loads((contents/"Info.plist").read_bytes())
         assert meta["CFBundleIdentifier"] == identifier
         assert meta["CFBundleShortVersionString"] == setup.VERSION
-        assert meta["CFBundleVersion"] == "7"
-    assert setup.VERSION == "2.5.0" and setup.APP_ID == "org.routebar.app"
+        assert meta["CFBundleVersion"] == "8"
+    assert setup.VERSION == "2.5.1" and setup.APP_ID == "org.routebar.app"
     helper = app/"Contents/Helpers/RouteBarVault"
     check("/usr/bin/codesign", "--verify", "--strict", helper)
     check(helper, "--crypto-test")

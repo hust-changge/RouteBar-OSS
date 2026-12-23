@@ -13,6 +13,8 @@ extension Delegate {
         let app = Bound(id:"com.example.demo", name:"示例应用", path:"/Applications/Example.app",
                         port:lane.port, entry:lane.port, running:false, active:0, explicit:false, warning:"")
         model.login = false
+        model.timings[lane.port] = (LaneTiming(port:lane.port, activeRelay:nil, ms:321,
+                                                samples:[321, 349, 306]), .now)
         model.data = Snapshot(fresh:true, feeds:[feed], engineReady:true, routes:[lane], apps:[app],
                               bridge:true, extensionReady:true, front:false,
                               globalProxy:GlobalProxyState(enabled:false, owned:false, port:lane.port,

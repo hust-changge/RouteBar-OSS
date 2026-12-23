@@ -234,6 +234,56 @@ def probe_home(port, target):
     return False
 
 
+def _latency_sample(port, expected):
+    # Measure the same request that proves the exit. Never use the guard's
+    # privileged listener, inherited proxy settings or a direct fallback.
+    args = ["/usr/bin/curl", "-q", "-fsS", "--proto", "=https",
+            "--proxy", f"http://127.0.0.1:{port}", "--noproxy", "",
+            "--connect-timeout", "4", "--max-time", "7", "--max-filesize", "16384",
+            "--write-out", "\n%{http_code} %{time_starttransfer}", lanes.PROBE]
+    try:
+        result = subprocess.run(args, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                capture_output=True, check=True, timeout=9)
+        body, _, timing = result.stdout.decode("ascii").rpartition("\n")
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+        if isinstance(exc, subprocess.TimeoutExpired) or exc.returncode == 28:
+            raise _Issue("测延迟超时，请稍后重试。") from None
+        raise _Issue("无法通过这条线路连接测速站点，请检查线路。") from None
+    except (OSError, UnicodeError):
+        raise _Issue("未能获取测速结果，请稍后重试。") from None
+    match = re.fullmatch(r"200 ([0-9]\.[0-9]{6})", timing)
+    require(match, "测速站点响应异常，请稍后重试。")
+    lines = body.splitlines()
+    addresses = [s[3:] for s in lines if s.startswith("ip=")]
+    regions = [s[4:] for s in lines if s.startswith("loc=")]
+    try:
+        matched = len(addresses) == 1 and str(ipaddress.ip_address(addresses[0])) == expected
+    except ValueError:
+        matched = False
+    require(matched and (port != HOME or regions == ["US"]),
+            "测速时无法确认固定出口，请先核验线路。")
+    micros = int(match[1].replace(".", ""))
+    require(0 < micros <= 7_000_000, "测速时间无效，请重试。")
+    return max(1, (micros + 500) // 1000)
+
+
+def measure_latency(data, port):
+    def checked(snapshot):
+        item = route(snapshot, port)
+        require(item["port"] == port and (port == HOME or port in lanes.PORTS),
+                "请从出口线路选择测速入口。")
+        require(item["online"] and snapshot["tun"] is False,
+                "线路未就绪或虚拟网卡状态异常，请先核验线路。")
+        return item.get("activeRelay")
+
+    active = checked(data)
+    expected = globalproxy._expected(port)
+    samples = [_latency_sample(port, expected) for _ in range(3)]
+    require(checked(status()) == active and globalproxy._expected(port) == expected,
+            "测速期间线路发生变化，请重新测量。")
+    return dict(port=port, activeRelay=active, ms=sorted(samples)[1], samples=samples)
+
+
 def norm(port):
     return HOME if port == FRONT else port
 
@@ -335,6 +385,8 @@ def request(req):
     data = status()
     port = req["port"]
     require(type(port) is int and 0 <= port <= 65535, "端口不合法。")
+    if action == "latency":
+        return measure_latency(data, port)
     if action == "verify":
         if norm(port) == HOME:
             route(data,port)
@@ -387,14 +439,18 @@ def request(req):
 
 def main():
     os.umask(0o077)
-    message, ok = "", False
+    message, ok, latency = "", False, None
     try:
         req = json.loads(sys.stdin.buffer.read(30 * 1024 * 1024))
-        if req.get("action") in ("authorizeVault","secureStorage","homeRelays","create","bind","remove","verify","global","subscribe","refresh","unsubscribe","mcp_settings"):
+        if req.get("action") in ("authorizeVault","secureStorage","homeRelays","create","bind","remove","verify","latency","global","subscribe","refresh","unsubscribe","mcp_settings"):
             with operation():
-                message = request(req)
+                result = request(req)
         else:
-            message = request(req)
+            result = request(req)
+        if req.get("action") == "latency":
+            latency = result
+        else:
+            message = result
         ok = True
     except (_Issue, vault.VaultError, home_upgrade.Problem, bindings._Issue, lanes._Error, subscriptions._Error,
             globalproxy.mac._Issue, mcp_settings._Issue) as e:
@@ -408,6 +464,8 @@ def main():
     try:
         response["data"] = status()
         response["data"]["mcp"] = mcp_settings.view()
+        if ok and latency is not None:
+            response["latency"] = latency
     except Exception:
         if ok:
             response["message"] = "未能刷新状态，请重新检查。"

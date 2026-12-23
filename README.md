@@ -5,10 +5,10 @@
 <h1 align="center">RouteBar</h1>
 
 <p align="center"><strong>在 Mac 菜单栏里，为每个应用选择独立的公网出口。</strong></p>
-<p align="center">v2.5.0 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
+<p align="center"><a href="#从源码构建">主分支源码 2.5.1</a> · 安装包 v2.5.0 · Apple 芯片 · macOS 14 及以上 · <a href="LICENSE">MITNC-1.0</a></p>
 
 <p align="center">
-  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg"><strong>下载 DMG</strong></a> ·
+  <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg"><strong>下载 2.5.0 DMG</strong></a> ·
   <a href="https://github.com/hust-changge/RouteBar-OSS/releases/download/v2.5.0/RouteBar-2.5.0-macOS-arm64.dmg.sha256">SHA-256 校验文件</a> ·
   <a href="https://github.com/hust-changge/RouteBar-OSS/releases/tag/v2.5.0">版本说明</a> ·
   <a href="SECURITY.md">安全与隐私</a>
@@ -27,10 +27,25 @@
 
 已有线路的用户可以直接查看[应用换线步骤](#应用分流)和[出口检查方法](#检查线路是否生效)。开发者可查看[构建与迁移](#构建与迁移)。
 
-## 2.5.0 新功能
+## 已经用 Clash，为什么还要用 RouteBar？
+
+如果你希望 **Chrome 走新加坡节点，另一个应用始终用同一个美国家宽 IP，其他应用照常联网**，RouteBar 可以在 Mac 菜单栏里完成这套配置。日常换线只需选应用和出口，不必手写进程规则或调整策略组。
+
+RouteBar 内置 Mihomo。使用同一内核的 Clash 客户端也能通过[进程规则](https://wiki.metacubex.one/config/rules/)、[链式代理](https://wiki.metacubex.one/config/proxies/dialer-proxy/)和[自动回退](https://wiki.metacubex.one/config/proxy-groups/fallback/)搭建类似的线路。RouteBar 的优势在于把应用分配、最终出口核验和故障处理放在一起。
+
+| 你想做的事 | 在 RouteBar 里怎么做 |
+| --- | --- |
+| 只给 Chrome 换线 | 关闭全局代理，完全退出 Chrome，在[应用分流](#应用分流)里给它选另一个已核验的出口，再重新打开。其他应用的分配保持不变。 |
+| 中转坏了，仍用原来的家宽 IP | 给同一个最终代理[添加最多两个备用中转](#自动切换中转)。检测到故障后，RouteBar 先阻断该线路的普通流量，再换中转。只有最终 IP 与预期一致才恢复放行，全部失败时保持阻断。 |
+| 确认整条线路的响应速度 | 在 2.5.1 点[测延迟](#测量链路延迟)。每次请求都核对出口 IP，显示 3 次 HTTPS 请求的首字节延迟中位数，包含中转和最终代理的耗时。 |
+
+**怎么选？** 需要按应用固定出口、换中转时保持同一 IP，优先考虑 RouteBar。主要按域名分流、维护复杂规则集或自定义 DNS，沿用支持这些配置的 Clash 客户端更方便。RouteBar 只从 Clash 订阅导入支持的节点，不会套用原有分流规则和 DNS 设置。
+
+## 2.5 系列新功能
 
 | 功能 | 如何使用 |
 | --- | --- |
+| [测延迟](#测量链路延迟) | 2.5.1 新增。在菜单栏或出口线路卡片上查看 3 次测量的中位数，单位为 ms。 |
 | [钥匙串保护](#加密已有配置) | 新订阅和新线路默认加密。旧配置可从「保护状态」迁移。 |
 | [备用中转](#自动切换中转) | 每条链式线路可选两个备用节点。更换中转时，最终代理与预期 IP 保持不变。 |
 | [快速复核](#固定-ip-与断网保护) | 新版守护每次成功后约 15 秒复核。全部候选失败时保持阻断，约 5 秒后重试。 |
@@ -105,8 +120,8 @@ RouteBar 会自动打开。如果「应用分流」显示 **分流保护未就�
 
 | 检测结果 | 安装器行为 |
 | --- | --- |
-| 已有完整的 RouteBar 2.0 至 2.4.0 环境 | 从菜单栏退出旧版后点 **仅更新应用**。保留后台、订阅、线路、应用规则、系统代理和 MCP 设置。原应用备份在 `~/Library/Application Support/RouteBar/Backups/app-日期-随机值/`。 |
-| 已有 2.5.0 | 可直接打开，不覆盖已安装的配置。若新装登录任务尚未注册，可继续设置。 |
+| 已有完整的 RouteBar 2.0 至 2.5.0 环境，使用 2.5.1 安装器 | 从菜单栏退出旧版后点 **仅更新应用**。保留后台、订阅、线路、应用规则、系统代理和 MCP 设置。原应用备份在 `~/Library/Application Support/RouteBar/Backups/app-日期-随机值/`。 |
+| 已有安装器对应的版本 | 可直接打开，不覆盖已安装的配置。若新装登录任务尚未注册，可继续设置。 |
 | 配置残缺、旧守护缺少配置指纹、规则不匹配、未知应用或路径异常 | 停止并保留原文件。先核对原有部署，不要为了通过检查而清空目录。 |
 | 1.x | 先看[从旧版迁移](#从旧版迁移)。旧迁移脚本不适用于新机。 |
 
@@ -220,6 +235,14 @@ RouteBar 会自动打开。如果「应用分流」显示 **分流保护未就�
 
 **更换凭据或节点时**，先新建并核验，再迁移应用和全局出口。等旧线路没有绑定、活动连接或全局占用后，在「出口线路」删除旧线路。原家宽是基础线路，不能从这里删除。
 
+### 测量链路延迟
+
+在菜单栏点击所选出口下方的 **测延迟**，或打开 **出口线路**，在指定线路上点 **测延迟**。全局代理关闭时也能测，操作不会更改系统代理、中转顺序或断网保护。
+
+RouteBar 通过该线路的普通代理入口，向 Cloudflare Trace 连续发送 3 次独立的 HTTPS 请求。每次都要匹配锁定的出口 IP，原美国家宽还会核对美国地区。显示的 **首字节延迟** 是 3 次耗时的中位数，单位为毫秒（ms）。出口线路卡片还会显示每次读数及测量时间。
+
+该值包含建连、代理转发、TLS 握手和站点响应时间。它和到单个中转的 ping、某个 AI 服务的响应速度会有差异。超时、出口不匹配或检测到中转切换时会丢弃本轮结果。请在链路稳定后重试。结果只保存在菜单栏应用内存中，隔日刷新后清除。普通刷新不发起测速。
+
 ## 应用分流
 
 要让 Claude、Muse 和 Gemini 共用上面创建的「美国家宽」，只需创建一次线路，再分别添加三个应用。Chrome 如果需要独立出口，可以选择另一条已核验的线路。
@@ -263,6 +286,7 @@ RouteBar 会自动打开。如果「应用分流」显示 **分流保护未就�
 | --- | --- |
 | 打开某个应用 | 在应用行最右侧点方框箭头。管理窗口中对应的按钮叫 **打开**。 |
 | 只给一个应用换 IP | 关闭全局代理，按 `⌘Q` 退出目标应用，点该行的线路名称，选择已核验的出口。 |
+| 测量链路延迟 | 2.5.1 起可点菜单栏的 **测延迟**。在 **出口线路** 查看 3 次读数，点 **重新测量** 更新。 |
 | 检查某条线路 | 点底部 **出口线路**，在对应卡片点 **立即核验**。仅保留原家宽的旧版环境在「应用分流」页有 **核验家宽**。 |
 | 刷新状态 | 点右上角的刷新按钮，或在管理窗口按 `⌘R`。刷新界面不会发起出口核验。 |
 | 设置菜单栏自启 | 点 **管理分流…**，打开侧栏底部的 **登录时打开**。 |
@@ -461,10 +485,10 @@ Claude Desktop 与 Claude Code 在现有 `mcpServers` 对象内合并 `routebar`
 
 ### 从源码构建
 
-克隆发布标签后，在仓库根目录构建和运行测试。
+以下命令获取主分支的 2.5.1 源码并运行构建和测试。要复现当前发布的安装包，请将 `--branch main` 改为 `--branch v2.5.0`。
 
 ```sh
-git clone --branch v2.5.0 https://github.com/hust-changge/RouteBar-OSS.git
+git clone --branch main https://github.com/hust-changge/RouteBar-OSS.git
 cd RouteBar-OSS
 ./build.sh
 /usr/bin/python3 -IB -m unittest discover -s Tests -v
@@ -508,7 +532,7 @@ gitleaks dir --redact=100 .
 
 ```sh
 Tools/package-dmg.sh
-/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.0-macOS-arm64.dmg
+/usr/bin/python3 -IB Tools/verify_dmg.py build/RouteBar-2.5.1-macOS-arm64.dmg  # 构建 v2.5.0 时相应修改文件名
 ```
 
 打包脚本将内核、Python、官方扩展安装包及相关许可放进独立的构建目录，然后生成 DMG 与 SHA-256 文件。检测脚本只读挂载镜像，验证签名和校验值，在临时用户目录检查首次部署、重复检测、离线订阅导入（内存测试替身）、三份模拟客户端配置和守护启动。测试使用模拟的扩展与登录任务，不会安装系统组件。管理员批准、真实网络扩展激活和办公内网可用性需要在目标 Mac 验证。

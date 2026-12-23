@@ -86,8 +86,18 @@ struct Snapshot: Decodable {
         return apps.isEmpty ? "尚未分配应用" : "分流保护已就绪"
     }
 }
+struct LaneTiming: Decodable {
+    let port: Int, activeRelay: Int?, ms: Int, samples: [Int]
+
+    func matches(_ lane: Lane?) -> Bool {
+        guard let lane else { return false }
+        return lane.online && port == lane.port && activeRelay == lane.activeRelay
+    }
+}
+
 struct Reply: Decodable {
     let ok: Bool, message: String, data: Snapshot?
+    var latency: LaneTiming?
 }
 enum SectionID: String, CaseIterable, Identifiable {
     case apps = "应用分流", global = "全局代理", lanes = "出口线路", subscriptions = "机场订阅", mcp = "MCP 接入", health = "保护状态"
@@ -136,6 +146,8 @@ final class Model: ObservableObject {
     @Published var preselectNode: String?
     @Published var login = SMAppService.mainApp.status == .enabled
     @Published var activeCheck: Int?
+    @Published var measuring: Int?
+    @Published var timings = [Int: (result: LaneTiming, date: Date)]()
     @Published var checked = [Int: (Date,Bool)]()
     var show: ((SectionID) -> Void)?
     var dismissPanel: (() -> Void)?
@@ -157,10 +169,32 @@ final class Model: ObservableObject {
                 if title == nil { self.refreshing = false } else { self.busy = nil }
                 if let data = reply.data { self.data = data }
                 else if title == nil { self.data = nil }
+                if !self.timings.isEmpty {
+                    self.timings = self.timings.filter { port, sample in
+                        self.data?.tun == false && sample.result.matches(self.data?.route(port))
+                            && Calendar.current.isDateInToday(sample.date)
+                    }
+                }
                 if !reply.message.isEmpty { self.report(reply.message,error:!reply.ok) }
                 self.didChange?()
                 done?(reply)
             }
+        }
+    }
+    func measure(_ lane: Lane) {
+        guard busy == nil, lane.online, data?.tun == false else { return }
+        let port = lane.port
+        measuring = port
+        timings[port] = nil
+        sync(["action":"latency", "port":port], "正在测量「\(lane.name)」的 HTTPS 首字节延迟，共 3 次…") { r in
+            self.measuring = nil
+            guard r.ok else { return }
+            guard let result = r.latency, result.samples.count == 3, r.data?.tun == false,
+                  result.matches(r.data?.route(port)) else {
+                self.report("测速时线路状态发生变化，请重新测量。", error:true)
+                return
+            }
+            self.timings[port] = (result, .now)
         }
     }
     func verify(_ lane: Lane) {

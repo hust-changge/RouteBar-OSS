@@ -1,5 +1,5 @@
 """Menu RPC preflight and live-route attribution using synthetic state."""
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
@@ -124,6 +124,93 @@ class Controls(unittest.TestCase):
              patch.object(c, "probe_home") as probe, self.assertRaises(ValueError):
             c.request(dict(action="verify",port=17897))
         probe.assert_not_called()
+
+    def test_latency_reports_verified_median_in_ms_without_guard_changes(self):
+        self.appState["routes"][0]["activeRelay"] = 1
+        outputs = [c.subprocess.CompletedProcess([], 0, stdout=b"ip=192.0.2.1\nloc=US\n\n200 " + raw)
+                   for raw in (b"0.199500", b"1.235999", b"0.250499")]
+        with patch.object(c.globalproxy, "_expected", return_value="192.0.2.1"), \
+             patch.object(c.subprocess, "run", side_effect=outputs) as curl, \
+             patch.object(c, "check_home_now") as check:
+            result = c.request(dict(action="latency", port=17897))
+        self.assertEqual(result, dict(port=17897, activeRelay=1, ms=250, samples=[200,1236,250]))
+        check.assert_not_called()
+        self.verify.assert_not_called()
+        self.assertEqual(curl.call_count, 3)
+        for call in curl.call_args_list:
+            args = call.args[0]
+            self.assertEqual(args[:2], ["/usr/bin/curl", "-q"])
+            self.assertEqual(args[args.index("--proxy")+1], "http://127.0.0.1:17897")
+            self.assertEqual(args[args.index("--noproxy")+1], "")
+            self.assertIn("%{time_starttransfer}", args[args.index("--write-out")+1])
+            self.assertEqual(args[-1], c.lanes.PROBE)
+            self.assertNotIn("192.0.2.1", repr(call))
+            self.assertEqual(set(call.kwargs["env"]), {"PATH", "LC_ALL"})
+
+    def test_latency_uses_standard_lane_port_and_normalizes_ipv6(self):
+        output = c.subprocess.CompletedProcess([], 0, stdout=b"ip=2001:db8:0:0::1\nloc=JP\n200 0.082000")
+        with patch.object(c.globalproxy, "_expected", return_value="2001:db8::1"), \
+             patch.object(c.subprocess, "run", return_value=output) as curl:
+            result = c.request(dict(action="latency", port=17900))
+        self.assertEqual(result["ms"], 82)
+        self.assertIn("http://127.0.0.1:17900", curl.call_args.args[0])
+        self.verify.assert_not_called()
+
+    def test_latency_refuses_unprotected_targets_and_offline_routes(self):
+        with patch.object(c, "_latency_sample") as send, patch.object(c.globalproxy, "_expected") as read:
+            for port in (17896,17898,17901,17902,7897,True,"17897"):
+                with self.assertRaises(ValueError):
+                    c.request(dict(action="latency",port=port))
+            for tun in (True, None):
+                with patch.dict(self.appState, tun=tun), self.assertRaises(ValueError):
+                    c.request(dict(action="latency",port=17897))
+            self.appState["routes"][0]["online"] = False
+            with self.assertRaises(ValueError):
+                c.request(dict(action="latency",port=17897))
+            send.assert_not_called()
+            read.assert_not_called()
+
+    def test_latency_rejects_invalid_or_ambiguous_responses(self):
+        base = b"ip=192.0.2.1\nloc=US\n200 0.128000"
+        for raw in (b"ip=192.0.2.1\n"+base, b"loc=CA\n"+base, base.replace(b"US", b"CA"),
+                    base.replace(b"192.0.2.1", b"192.0.2.2"), base.replace(b"200 ", b"302 "),
+                    base[:-8], base[:-8]+b"0.000000",base[:-8]+b"NaN", b"\xff"):
+            with patch.object(c.subprocess, "run", return_value=c.subprocess.CompletedProcess([], 0, raw)), \
+                 self.assertRaises(c._Issue):
+                c._latency_sample(17897,"192.0.2.1")
+
+    def test_latency_rejects_partial_timeout_and_redacts_details(self):
+        good = c.subprocess.CompletedProcess([], 0, b"ip=192.0.2.1\nloc=US\n200 0.121000")
+        for error in (c.subprocess.TimeoutExpired("hidden", 10), c.subprocess.CalledProcessError(28, "hidden")):
+            with patch.object(c.globalproxy, "_expected", return_value="192.0.2.1"), \
+                 patch.object(c.subprocess, "run", side_effect=[good, error]) as send, \
+                 self.assertRaisesRegex(c._Issue, "超时") as failure:
+                c.request(dict(action="latency",port=17897))
+            self.assertNotIn("hidden", str(failure.exception))
+            self.assertEqual(send.call_count, 2)
+
+    def test_latency_discards_samples_on_relay_or_ip_change(self):
+        for relay, expected, online in ((1, "192.0.2.1", True), (0, "192.0.2.2", True), (0, "192.0.2.1", False)):
+            self.appState["routes"][0]["activeRelay"] = 0
+            after = dict(self.appState, routes=[dict(port=17897,online=online,activeRelay=relay)])
+            with patch.object(c, "status", return_value=after), patch.object(c, "_latency_sample", return_value=30), \
+                 patch.object(c.globalproxy, "_expected", side_effect=["192.0.2.1", expected]), \
+                 self.assertRaises(c._Issue):
+                c.measure_latency(self.appState, 17897)
+
+    def test_latency_rpc_only_exposes_timing_on_success(self):
+        result = dict(port=17900, activeRelay=None, ms=123, samples=[114,123,125])
+        with patch.object(c, "operation", return_value=nullcontext()), \
+             patch.object(c.os, "umask"), patch.object(c.mcp_settings, "view", return_value={}):
+            for ok in (True, False):
+                with patch.object(c.sys, "stdin", buffer=BytesIO(b'{"action":"latency","port":17900}')), \
+                     patch.object(c, "measure_latency", return_value=result,
+                                  side_effect=None if ok else c._Issue("超时")), redirect_stdout(StringIO()) as out:
+                    c.main()
+                response = json.loads(out.getvalue())
+                self.assertEqual(response["ok"], ok)
+                self.assertEqual(response.get("latency"), result if ok else None)
+                self.assertIsInstance(response["message"], str)
 
     def test_refuse_infrastructure(self):
         for name in ("CorpLink","ProxyBridge","RouteBar","Clash Verge"):

@@ -246,7 +246,7 @@ struct Manager: View {
         switch model.section {
         case .apps: return "选择每个应用的固定出口，其他应用沿用系统网络。"
         case .global: return "为使用 macOS 系统代理的应用选择统一出口。"
-        case .lanes: return "查看转发路径、固定 IP 和上次检查时间。"
+        case .lanes: return "查看转发路径、固定 IP，测量整条线路的延迟。"
         case .subscriptions: return "将节点设为独立出口，或用它中转到家宽。"
         case .mcp: return "管理本机 AI 客户端对 RouteBar 的访问权限。"
         case .health: return "检查本机分流、断网保护与办公网络状态。"

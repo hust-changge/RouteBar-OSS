@@ -156,6 +156,9 @@ struct GlobalProxyControl: View {
                         .help("核验 \(lane.name) 的实际公网 IP")
                 }
             }
+            if let lane {
+                LatencyRow(route: lane, compact: compact)
+            }
             if !state.globalNote.isEmpty {
                 Text(state.globalNote).font(compact ? .caption : .callout)
                     .foregroundStyle(attention ? Color.orange : .secondary)
